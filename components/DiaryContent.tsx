@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { getPosts } from "@/lib/posts";
+import type { PostSummary } from "@/lib/desk-data";
 import { go, type Desk } from "@/lib/windows";
 
-export default async function DiaryContent({ desk }: { desk: Desk }) {
-  const posts = await getPosts();
+export default function DiaryContent({ desk, posts }: { desk: Desk; posts: PostSummary[] }) {
 
   return (
     <>
@@ -22,6 +21,7 @@ export default async function DiaryContent({ desk }: { desk: Desk }) {
                 {new Date(post.created_at).toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
+                  timeZone : "UTC"
                 })}
               </span>
             </Link>

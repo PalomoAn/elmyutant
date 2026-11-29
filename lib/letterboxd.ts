@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { SITE } from "@/lib/config";
+export { stars } from "@/lib/stars";
 
 export type Film = {
     id: string;
@@ -13,12 +14,6 @@ export type Film = {
     poster: string | null;
     review: string[]; // plain-text paragraphs; empty if there is no written review
 };
-
-export function stars(rating: number | null) {
-    if (rating === null) return "unrated";
-    const full = Math.floor(rating);
-    return "★".repeat(full) + (rating % 1 ? "½" : "");
-}
 
 function decode(text: string) {
     return text

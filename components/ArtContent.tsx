@@ -1,11 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getAllTags, getIllustrations, imageUrl } from "@/lib/illustrations";
 import { go, type Desk } from "@/lib/windows";
+import type { Drawing } from "@/lib/desk-data";
 
-export default async function ArtContent({ desk }: { desk: Desk }) {
+export default function ArtContent({ desk, drawings }: { desk: Desk; drawings: Drawing[] }) {
   const { tag } = desk;
-  const [items, tags] = await Promise.all([getIllustrations(tag), getAllTags()]);
+  // every tag used by any drawing, no duplicates, A–Z
+  const tags = Array.from(new Set(drawings.flatMap((d) => d.tags ?? []))).sort();
+  // only the drawings with this tag (or all of them when there's no tag)
+  const items = tag ? drawings.filter((d) => d.tags?.includes(tag)) : drawings;
 
   return (
     <>
@@ -29,7 +32,7 @@ export default async function ArtContent({ desk }: { desk: Desk }) {
           <li key={item.id}>
             <Link href={go(desk, `/art/${item.id}`)} className="tile">
               <Image
-                src={imageUrl(item.image_path)}
+                src={item.url}
                 alt={item.title}
                 width={0}
                 height={0}

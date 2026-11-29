@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase-server";
 import sharp from "sharp";
-import { imageUrl } from "@/lib/illustrations";
 
 const MAX_EDGE = 2000;
 const QUALITY = 82;
@@ -61,7 +60,7 @@ export async function uploadIllustration(formData: FormData) {
     throw new Error(insertError.message);
   }
 
-  revalidatePath("/art");
+  revalidatePath("/", "layout");
   redirect("/admin/art");
 }
 
@@ -89,6 +88,6 @@ export async function deleteIllustration(formData: FormData) {
     await supabase.storage.from(BUCKET).remove([item.image_path]);
   }
 
-  revalidatePath("/art");
+  revalidatePath("/", "layout");
   redirect("/admin/art");
 }
