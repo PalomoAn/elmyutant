@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import Tape from "@/components/Tape";
-import { getFilms, stars, type Film } from "@/lib/letterboxd";
+import { stars } from "@/lib/stars";
+import type { FilmSummary as Film } from "@/lib/desk-data";
 import { SITE } from "@/lib/config";
 import { go, type Desk } from "@/lib/windows";
 
@@ -23,11 +24,10 @@ const SORTERS: Record<SortKey, (a: Film, b: Film) => number> = {
   year: (a, b) => b.year - a.year,
 };
 
-export default async function FilmsContent({ desk }: { desk: Desk }) {
+export default function FilmsContent({ desk, films }: { desk: Desk; films: Film[] }) {
   const { sort } = desk;
   const mode: SortKey = SORT_KEYS.includes(sort as SortKey) ? (sort as SortKey) : "recent";
 
-  const films = await getFilms();
   const sorted = [...films].sort(SORTERS[mode]);
   return (
     <>
