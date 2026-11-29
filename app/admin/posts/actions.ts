@@ -32,7 +32,7 @@ export async function createPost(formData: FormData) {
     });
     
     if (error) throw new Error(error.message);
-    revalidatePath("/blog");
+    revalidatePath("/", "layout");
     redirect("/admin/posts");
 }
 
@@ -58,7 +58,7 @@ export async function updatePost(formData: FormData) {
 
     if (error) throw new Error(error.message);
     
-    revalidatePath("/blog");
+    revalidatePath("/", "layout");
     redirect("/admin/posts");
 }   
 
@@ -73,6 +73,6 @@ export async function deletePost(formData: FormData) {
   const { error } = await supabase.from("posts").delete().eq("id", id);
   if (error) throw new Error(error.message);
 
-  revalidatePath("/blog");
+  revalidatePath("/", "layout");
   redirect("/admin/posts");
 }
