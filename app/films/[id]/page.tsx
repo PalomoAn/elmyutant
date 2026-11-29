@@ -1,11 +1,23 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import Window from "@/components/Window";
+import DeskWindow from "@/components/DeskWindow";
 import WindowStack from "@/components/WindowStack";
 import { getFilms, stars } from "@/lib/letterboxd";
 import { SITE } from "@/lib/config";
-import { closeFocusedHref, readDesk, type SearchParams } from "@/lib/windows";
+import { getDeskData } from "@/lib/desk-data";
+
+export const revalidate = 3600;
+
+// if Letterboxd is down at build time, build no films now and render each on first visit
+export async function generateStaticParams() {
+    try {
+        const films = await getFilms();
+        return films.map((f) => ({ id: f.id }));
+    } catch {
+        return [];
+    }
+}
 
 // getFilms uses fetch, which Next.js already shares between metadata and page
 export async function generateMetadata({
@@ -28,21 +40,18 @@ export async function generateMetadata({
 
 export default async function FilmPage({
     params,
-    searchParams,
 }: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<SearchParams>;
 }) {
     const { id } = await params;
-    const desk = readDesk(`/films/${id}`, await searchParams);
-    const films = await getFilms();
+    const [films, data] = await Promise.all([getFilms(), getDeskData()]);
     const film = films.find((f) => f.id === id);
 
     if (!film) notFound();
 
     return (
-        <WindowStack desk={desk}>
-            <Window id="films-view" title={film.title} width={700} x={110} y={50} closeHref={closeFocusedHref(desk)}>
+        <WindowStack data={data}>
+            <DeskWindow id="films-view" title={film.title} width={700} x={110} y={50}>
                 <div className="film-detail">
                     {film.poster && (
                         <div className="poster">
@@ -69,7 +78,7 @@ export default async function FilmPage({
                         </p>
                     </div>
                 </div>
-            </Window>
+            </DeskWindow>
         </WindowStack>
     );
 }

@@ -1,14 +1,20 @@
 import {cache} from "react";
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
-import Link from "next/link";
-import Window from "@/components/Window";
 import WindowStack from "@/components/WindowStack";
-import {getPost} from "@/lib/posts";
 import ReactMarkdown from "react-markdown";
-import {closeFocusedHref, go, readDesk, type SearchParams} from "@/lib/windows";
+import DeskLink from "@/components/DeskLink";
+import DeskWindow from "@/components/DeskWindow";
+import {getPost, getPosts} from "@/lib/posts";
+import {getDeskData} from "@/lib/desk-data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+    const posts = await getPosts();
+    return posts.map((p) => ({slug: p.slug}));
+}
+
 
 // metadata and page ask for the same post: one database call
 const getOne = cache(getPost);
@@ -41,19 +47,16 @@ export async function generateMetadata({
 
 export default async function PostPage({
     params,
-    searchParams,
 }: {
     params: Promise<{slug: string}>;
-    searchParams: Promise<SearchParams>;
 }) {
     const {slug} = await params;
-    const desk = readDesk(`/blog/${slug}`, await searchParams);
-    const post = await getOne(slug);
+    const [post, data] = await Promise.all([getOne(slug), getDeskData()]);
     if(!post) notFound();
 
     return(
-        <WindowStack desk={desk}>
-            <Window id="blog-view" title={post.title} width={620} x={120} y={60} closeHref={closeFocusedHref(desk)}>
+        <WindowStack data={data}>
+            <DeskWindow id="blog-view" title={post.title} width={620} x={120} y={60}>
                 <h1>{post.title}</h1>
                 <p className="post-date">
                     {new Date(post.created_at).toLocaleDateString()}
@@ -61,8 +64,8 @@ export default async function PostPage({
                 <div className="post-body">
                      <ReactMarkdown>{post.body}</ReactMarkdown>
                 </div>
-                <p><Link href={go(desk, "/blog")}>Back to Diary</Link></p>
-            </Window>
+                <p><DeskLink href="/blog">Back to Diary</DeskLink></p>
+            </DeskWindow>
         </WindowStack>
     );
 }

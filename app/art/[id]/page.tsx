@@ -1,18 +1,33 @@
-import { cache } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import Window from "@/components/Window";
 import WindowStack from "@/components/WindowStack";
-import { getIllustration, getNeighbors, imageUrl } from "@/lib/illustrations";
+import DeskLink from "@/components/DeskLink";
+import DeskWindow from "@/components/DeskWindow";
+import { getDeskData } from "@/lib/desk-data";
 import { SITE } from "@/lib/config";
-import { closeFocusedHref, go, readDesk, type SearchParams } from "@/lib/windows";
 
-export const dynamic = "force-dynamic";
+// Built once per drawing and cached; rebuilt at most once an hour, or when I
+// upload/delete from /admin. A drawing added later is built on its first visit.
+export const revalidate = 3600;
 
-// metadata and page ask for the same drawing: one database call
-const getItem = cache(getIllustration);
+export async function generateStaticParams() {
+  const { drawings } = await getDeskData();
+  return drawings.map((d) => ({ id: String(d.id) }));
+}
+
+// the drawing, plus the ones before and after it, from the list every page loads anyway
+async function find(id: string) {
+  const data = await getDeskData();
+  const i = data.drawings.findIndex((d) => String(d.id) === id);
+  if (i === -1) return null;
+  return {
+    data,
+    item: data.drawings[i],
+    prev: i > 0 ? data.drawings[i - 1].id : null,
+    next: i < data.drawings.length - 1 ? data.drawings[i + 1].id : null,
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -20,8 +35,9 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const item = await getItem(id);
-  if (!item) return {};
+  const found = await find(id);
+  if (!found) return {};
+  const { item } = found;
   return {
     title: item.title,
     description: item.description || `A drawing by ${SITE.name}: ${item.title}.`,
@@ -29,28 +45,19 @@ export async function generateMetadata({
   };
 }
 
-export default async function ArtViewer({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function ArtViewer({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const desk = readDesk(`/art/${id}`, await searchParams);
-  const item = await getItem(id);
-
-  if (!item) notFound();
-
-  const { prev, next } = await getNeighbors(id);
+  const found = await find(id);
+  if (!found) notFound();
+  const { data, item, prev, next } = found;
 
   return (
-    <WindowStack desk={desk}>
-      <Window id="art-view" title={item.title} closeHref={closeFocusedHref(desk)}>
+    <WindowStack data={data}>
+      <DeskWindow id="art-view" title={item.title}>
         <div className="viewer-frame">
           <Image
             className="viewer-img"
-            src={imageUrl(item.image_path)}
+            src={item.url}
             alt={item.title}
             fill
             sizes="(max-width: 760px) 100vw, 720px"
@@ -59,13 +66,13 @@ export default async function ArtViewer({
 
         <nav className="viewer-nav">
           {prev ? (
-            <Link href={go(desk, `/art/${prev}`)}>← Newer</Link>
+            <DeskLink href={`/art/${prev}`}>← Newer</DeskLink>
           ) : (
             <span className="off">← Newer</span>
           )}
-          <Link href={go(desk, "/art", { tag: null })}>All</Link>
+          <DeskLink href="/art" set={{ tag: null }}>All</DeskLink>
           {next ? (
-            <Link href={go(desk, `/art/${next}`)}>Older →</Link>
+            <DeskLink href={`/art/${next}`}>Older →</DeskLink>
           ) : (
             <span className="off">Older →</span>
           )}
@@ -80,13 +87,13 @@ export default async function ArtViewer({
         {item.tags.length > 0 && (
           <p className="tags">
             {item.tags.map((tag) => (
-              <Link key={tag} href={go(desk, "/art", { tag })} className="chip">
+              <DeskLink key={tag} href="/art" set={{ tag }} className="chip">
                 {tag}
-              </Link>
+              </DeskLink>
             ))}
           </p>
         )}
-      </Window>
+      </DeskWindow>
     </WindowStack>
   );
 }
