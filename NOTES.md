@@ -85,7 +85,7 @@ My notes for the elMyutant project, by stage, with answers to the checkpoint que
 - Filter out entries that aren't films, or the title becomes `"undefined"`.
 
 **Reading the URL and sorting**
-- Sort choices live in the URL (`?sort=rating`). A server page reads `searchParams` (a Promise).
+- Sort choices live in the URL (`?sort=rating`). At first a server page read `searchParams` (a Promise); since Stage 6 the browser reads it with `useSearchParams()` (see below).
 - I validate the value before using it, because anyone can type `?sort=banana`. `[...films].sort(...)` sorts a copy, since `sort` changes the original.
 - Equal CSS rules stack and the later one wins. Search for a selector before pasting a new rule for it.
 
@@ -105,6 +105,30 @@ My notes for the elMyutant project, by stage, with answers to the checkpoint que
 - Environment variables go in Vercel's settings. Only the anon key, never `service_role`.
 - Windows ignores file-name capitals, Linux (Vercel) doesn't. `menu.tsx` vs `Menu.tsx` breaks a deploy.
 - Supabase Site URL must be set to the live address.
+
+## Stage 6: caching and bots
+**What happened**
+- A scraper (headless Chrome through residential proxies) crawled the site: ~10K "visitors", 99% desktop, almost no referrers, every page hit about equally. Real visitors land on one page; crawlers walk every link.
+- Every window page read `searchParams`, so every page was `ƒ` (rendered by a function on every request). `?open=` made ~13,700 window combinations, each one a new URL, and `next/link` prefetched 15–30 links per page. ~13K page views became ~790K function invocations on the Hobby plan.
+- Vercel Bot Protection was on, but in **Log** mode: it flagged 768K requests and let them all through. **Challenge** actually stops headless browsers; verified bots (Google, Apple) still pass.
+
+**Static vs dynamic**
+- The build's route table tells me: `○` static, `●` prerendered from `generateStaticParams`, `ƒ` rendered on every request. Check it after every change to a page.
+- Reading `searchParams`, `cookies()` or `headers()` makes a page `ƒ`. So does `force-dynamic`. Admin pages should be `ƒ` (they read my login cookie); public pages shouldn't.
+- `export const revalidate = 3600` (ISR): build once, serve from the CDN, rebuild at most once an hour. `revalidatePath()` rebuilds right away. `"/", "layout"` means the whole site, which I need because every page carries the drawings and posts.
+
+**The fix: the browser reads the URL**
+- Pages load data and stay static; `WindowStack` became a client component that reads `?open=`, `?tag=` and `?sort=` with `useSearchParams()`. Every URL variant shares one cached page.
+- `useSearchParams()` on a prerendered page needs a `<Suspense>`. Its fallback is the page without a query string (just the focused window); that's what the cached HTML and crawlers get.
+- `lib/desk-data.ts` loads drawings, posts and films once (`cache()` so metadata and page share it). Content components take them as props and filter/sort in the browser. Only the fields the windows need, to keep the HTML small.
+- Client components can't be `async` and can't use my Supabase client. `import type` is fine: types disappear at compile time.
+- `DeskContext` shares the desk with `DeskLink` and `DeskWindow`, so server-rendered detail windows still get the right links and close button.
+- Dates rendered on the server and again in the browser need `timeZone: "UTC"`, or React reports a hydration mismatch.
+- Detail pages use `generateStaticParams` (returns strings) so each drawing, post and film is built ahead of time. New ones are built on their first visit, then cached.
+
+**Hosting and robots**
+- A VPS or another host doesn't fix "every request runs code". Static pages on a CDN do, and they're free on Vercel.
+- `robots.txt` only stops honest bots. I block AI **training** crawlers (GPTBot, ClaudeBot, CCBot…) but allow AI **search** and on-demand fetchers (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot), so recruiters using AI tools can still read my portfolio. `/*?` keeps honest crawlers off the `?open=` variants.
 
 ## Workflow
 - Changes apply on save. Restart only for `next.config`, `.env.local` or a new `npm install`.
@@ -180,11 +204,11 @@ Quick self-test. Cover the answer, try to say it out loud, then check.
 31. What happens when I close the window in front, and when I close one behind?
    - My answer: Closing the front window brings forward the top one from `?open` (the last in the list). If nothing is behind, I go to `/desktop`. Closing a window behind just removes it from `?open` and keeps the same page. A detail window like `/art/12` closes back to its parent `/art`.
 32. Why can't `DesktopIcons` get the query string the way pages do?
-   - My answer: The icons live in `layout.tsx`, and layouts never receive `searchParams`. Only pages do. So `DeskLink` is a client component that reads the URL in the browser with `usePathname()` and `useSearchParams()`, then calls the same `readDesk()` and `go()` the server uses.
+   - My answer: The icons live in `layout.tsx`, and layouts never receive `searchParams`. Only pages do. So `DeskLink` is a client component that reads the URL in the browser with `usePathname()` and `useSearchParams()`, then calls the same `readDesk()` and `go()` that `WindowStack` uses. (Since Stage 6, inside a `WindowStack` it takes the desk from context instead.)
 33. Why is `DeskLink` wrapped in `<Suspense>`?
    - My answer: Next.js requires `useSearchParams()` to sit inside a Suspense boundary, because a page built ahead of time doesn't know the query string yet. Without it the build fails. The `fallback` is a plain link with no `?open=`, shown until the browser knows the URL.
 34. How can `lib/windows.ts` run on the server and in the browser?
-   - My answer: It only has plain functions and data, with no hooks, no `"use client"`, no database and no `window`. Server pages import it to build links, and `DeskLink` imports it in the browser. Both compute the same URLs from the same rules.
+   - My answer: It only has plain functions and data, with no hooks, no `"use client"`, no database and no `window`. Server code imports it for metadata, and `WindowStack`, `DeskLink` and `DeskWindow` import it in the browser. Everyone computes the same URLs from the same rules.
 35. Why did the windows pop again and lose their drag position on every navigation?
    - My answer: `/art` and `/films` are different pages, so Next.js throws away the old page's components and builds new ones, every `Window` included. Even `/art/12` to `/art/13` is a new page instance. A new component means `useState` starts from zero (drag offset lost), and the element is new, so the CSS `pop` animation runs again. Same idea as "a conditional unmounts its content".
 36. How do drag positions survive the remount?
@@ -197,7 +221,19 @@ Quick self-test. Cover the answer, try to say it out loud, then check.
    - My answer: React Strict Mode, in dev only. It mounts a component, runs the cleanup, and mounts it again to catch bugs. My cleanup would write "left just now", and the second run would think the window was just on screen, so nothing would ever pop. A ref survives that double run, so the first decision sticks. A real remount gets a fresh ref.
 40. Why does clicking a window behind bring it forward, but clicking a link inside it doesn't call the same code?
    - My answer: The window's `onClick` checks `closest("a, button, input, label, select, textarea")` and returns early for those. A link already builds its own URL with `go()`, which also brings that window forward. Without the check, the click would fire two navigations at once and they'd race.
-41. Why does every window page now render on each request?
-   - My answer: Reading `searchParams` makes a page dynamic, and every page needs `?open=` to know what to draw behind. Even Trash and Settings can't be built ahead of time anymore. The cost is that windows behind fetch their data again on every navigation. Letterboxd is still cached for an hour by `revalidate`, Supabase is not.
+41. Why did every window page render on each request after the desktop stage, and what changed?
+   - My answer: Reading `searchParams` made every page dynamic, even Trash and Settings, because each one needed `?open=` to draw the windows behind. That was fine for real visitors but expensive under a bot crawl. In Stage 6 the browser reads `?open=` instead, so the pages are static again (`○`) and rebuilt at most hourly.
 42. What's the weak spot of this design?
    - My answer: The windows aren't really kept alive. Every focus change rebuilds them, and I hide the signs: saved drag positions, no pop for recent windows. Scroll position inside a window still resets. Truly persistent windows would need parallel routes or a client-side window manager in the layout. That would be the hard refactor.
+43. How did ~13K page views turn into ~790K function calls?
+   - My answer: Every page was `ƒ`, so each request ran a function. `?open=` made thousands of unique URLs for a crawler to follow, and `next/link` prefetched 15–30 links on every page, each one another server render.
+44. Why does `WindowStack` need `<Suspense>`, and what is its fallback?
+   - My answer: `useSearchParams()` can't run while a page is prerendered, because there's no query string yet. Suspense shows the fallback until the browser takes over. The fallback is the stack for the path with no query string: just the focused window. That's the cached HTML.
+45. Why do `ArtContent`, `FilmsContent` and `DiaryContent` take props instead of fetching?
+   - My answer: They run in the browser now. Client components can't be `async` and shouldn't ship my Supabase client to every visitor. The server loads everything once in `getDeskData()` and passes it down.
+46. Why `revalidatePath("/", "layout")` instead of `revalidatePath("/art")`?
+   - My answer: Every page carries the drawings and posts, because any window can be open behind any page. Refreshing only `/art` would leave `/films?open=art` showing the old gallery for up to an hour.
+47. Why did the Diary dates need `timeZone: "UTC"`?
+   - My answer: `toLocaleDateString()` uses the machine's time zone. The server is UTC and my browser is UTC−6, so a late-night post could show different days. React compares the two renders and reports a hydration error.
+48. Why does robots.txt block GPTBot but allow ChatGPT-User?
+   - My answer: GPTBot collects pages to train models, which I don't want for my art. ChatGPT-User fetches a page when someone asks about it, like a recruiter pasting my link. For a portfolio, being readable matters more.
