@@ -20,7 +20,7 @@ const AI_TRAINING_BOTS = [
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: ["/admin", "/*?"] },
+      { userAgent: "*", allow: "/", disallow: ["/admin", "/*?open=", "/*?tag=", "/*?sort="] },
       { userAgent: AI_TRAINING_BOTS, disallow: "/" },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,
