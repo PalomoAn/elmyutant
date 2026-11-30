@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/config";
-import { getPosts } from "@/lib/posts";
+import { getPostList } from "@/lib/posts";
 import { getIllustrations } from "@/lib/illustrations";
 import { getFilms } from "@/lib/letterboxd";
 
@@ -18,7 +18,7 @@ async function safe<T>(load: () => Promise<T[]>): Promise<T[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, drawings, films] = await Promise.all([
-    safe(getPosts),
+    safe(getPostList),
     safe(() => getIllustrations()),
     safe(getFilms),
   ]);

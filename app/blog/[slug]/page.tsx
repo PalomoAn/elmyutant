@@ -5,16 +5,15 @@ import WindowStack from "@/components/WindowStack";
 import ReactMarkdown from "react-markdown";
 import DeskLink from "@/components/DeskLink";
 import DeskWindow from "@/components/DeskWindow";
-import {getPost, getPosts} from "@/lib/posts";
+import {getPost, getPostList} from "@/lib/posts";
 import {getDeskData} from "@/lib/desk-data";
 
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-    const posts = await getPosts();
+    const posts = await getPostList();
     return posts.map((p) => ({slug: p.slug}));
 }
-
 
 // metadata and page ask for the same post: one database call
 const getOne = cache(getPost);

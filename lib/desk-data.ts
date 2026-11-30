@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { getIllustrations, imageUrl, type Illustration } from "./illustrations";
-import { getPosts, type Post } from "./posts";
+import { getPostList, type Post } from "./posts";
 import { getFilms, type Film } from "./letterboxd";
 
 export type Drawing = Illustration & { url: string };
@@ -23,15 +23,14 @@ async function filmsOrEmpty(): Promise<FilmSummary[]> {
 }
 
 export const getDeskData = cache(async (): Promise<DeskData> => {
-    const [illustrations, posts, films] = await Promise.all([
+       const [illustrations, posts, films] = await Promise.all([
         getIllustrations(),
-        getPosts(),
+        getPostList(),
         filmsOrEmpty(),
     ]);
-
-    return {
+     return {
         drawings: illustrations.map((i) => ({ ...i, url: imageUrl(i.image_path) })),
-        posts: posts.map(({ id, slug, title, created_at }) => ({ id, slug, title, created_at })),
+        posts,
         films,
     };
 });
