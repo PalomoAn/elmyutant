@@ -21,7 +21,13 @@ export const PROJECTS: Project[] = [
         tech: ["ESP32", "React", "Node.js", "Express", "SSE"],
     },
 
-
+    {
+        file: "llm-bench.exe",
+        title: "Low-VRAM LLM benchmark",
+        description:
+            "Compares two local LLM engines, Ollama and Magnitude, on a 4 GB RX 560X laptop GPU: decode speed, long prompts, coding tasks, a coding agent fixing broken repos, idle cost and heat. Ollama won on every model both could run, including a 35B MoE model at about 9.6 tok/s. Anyone can submit results, and a GitHub Action validates them and rebuilds a public leaderboard.",
+        tech: ["Python", "Bash", "Ollama", "Vulkan", "GitHub Actions", "Fedora"],
+    },
     {
         file: "this-website.html",
         title: "This site",
