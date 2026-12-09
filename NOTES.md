@@ -130,6 +130,25 @@ My notes for the elMyutant project, by stage, with answers to the checkpoint que
 - A VPS or another host doesn't fix "every request runs code". Static pages on a CDN do, and they're free on Vercel.
 - `robots.txt` only stops honest bots. I block AI **training** crawlers (GPTBot, ClaudeBot, CCBot…) but allow AI **search** and on-demand fetchers (OAI-SearchBot, ChatGPT-User, Claude-User, PerplexityBot), so recruiters using AI tools can still read my portfolio. `/*?` keeps honest crawlers off the `?open=` variants.
 
+## Stage 7: share images for blog posts
+**What it does**
+- Every post gets its own share image (the card shown when a link is posted on Discord, X, LinkedIn…), made from its title and date. New posts get one automatically.
+- `app/blog/[slug]/opengraph-image.tsx` is a special file: Next turns it into an image route (`/blog/<slug>/opengraph-image`) and adds the `og:image` tags to the post page by itself. The rest of the site keeps `app/opengraph-image.png`.
+- `lib/og-card.tsx` holds the design, `shareCard({title, kicker, label, path})`. Cards for art, films or projects are another ~20-line `opengraph-image.tsx` that calls it with a different title and label.
+- It's static like the post pages: built at deploy time, `revalidate = 3600`. It costs nothing per visit.
+
+**How `next/og` works**
+- `ImageResponse` turns JSX into a PNG (1200×630). It isn't a browser: only inline `style`, a subset of CSS, flexbox only. Every `div` with more than one child needs `display: "flex"`.
+- Fonts have to be passed in as files: `ttf`, `otf` or `woff`, read with `readFile` from `assets/og/`. `next/font` and woff2 don't work there.
+- **Variable fonts don't work.** Google's `PixelifySans[wght].ttf` crashed the render (`Cannot read properties of undefined (reading '256')`). The static copy from Fontsource works.
+- If a character isn't in the font (`†`, `→` in Pixelify), `next/og` downloads a fallback font from the internet while rendering. That's unreliable at build time, so every character on the card has to come from the bundled fonts. `fc-query -f '%{charset}\n' font.ttf` shows what a font has.
+- Dates need `timeZone: "UTC"` here too (see question 47), or the card and the page can show different days.
+
+**Checking it**
+- `npm run dev`, then open `/blog/<slug>/opengraph-image`. Without `.env.local`, test `shareCard()` from a throwaway route with a sample title, then delete the route and `.next/dev`.
+- After a deploy, paste a post URL into opengraph.xyz to see the card the way each site shows it.
+- X shows a small square unless the metadata has `twitter: {card: "summary_large_image"}` (one line in `layout.tsx`; not added yet).
+
 ## Workflow
 - Changes apply on save. Restart only for `next.config`, `.env.local` or a new `npm install`.
 - `rm -rf .next` clears the build cache when things look stale.
@@ -237,3 +256,9 @@ Quick self-test. Cover the answer, try to say it out loud, then check.
    - My answer: `toLocaleDateString()` uses the machine's time zone. The server is UTC and my browser is UTC−6, so a late-night post could show different days. React compares the two renders and reports a hydration error.
 48. Why does robots.txt block GPTBot but allow ChatGPT-User?
    - My answer: GPTBot collects pages to train models, which I don't want for my art. ChatGPT-User fetches a page when someone asks about it, like a recruiter pasting my link. For a portfolio, being readable matters more.
+49. Why does a blog post's share image work for posts I haven't written yet?
+   - My answer: Because the image is a route, not a file I make. `app/blog/[slug]/opengraph-image.tsx` reads the post by its slug and draws the card from the title and date, so any post that exists gets one. Next builds it at deploy time and again at most hourly (`revalidate = 3600`), and adds the `og:image` tag to the post page by itself.
+50. Why are the fonts in `assets/og/` as `.ttf` files instead of coming from `next/font`?
+   - My answer: `ImageResponse` doesn't run in a browser, so it can't use the CSS fonts `next/font` sets up. It needs the raw font file passed in, and only as `ttf`, `otf` or `woff`. So I keep copies (with their OFL licenses) in `assets/og/` and read them with `readFile`. And the Pixelify copy has to be the static one: the variable font from Google crashed the render.
+51. The card showed "† read" with no arrow on the first render. What happened, and how is it fixed?
+   - My answer: Pixelify has no `→` (or `†`). When a character is missing, `next/og` downloads a fallback font from the internet while it renders, and on the first render that hadn't finished, so the arrow was just missing. The fix is to only use characters the bundled fonts have: the `†` is drawn in Pirata One and the arrow became `»`. `fc-query` lists what a font contains.
