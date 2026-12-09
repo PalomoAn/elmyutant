@@ -20,6 +20,20 @@ const AI_TRAINING_BOTS = [
   "ImagesiftBot",
 ];
 
+// Bots that build link previews (the card with title and image) when someone
+// shares a link. They fetch only the shared URL and don't crawl, so they may read
+// the ?open= variants too: links copied from the address bar keep their preview.
+// A bot that matches its own group ignores the "*" group, so /admin is repeated here.
+const LINK_PREVIEW_BOTS = [
+  "Twitterbot", // X
+  "LinkedInBot",
+  "facebookexternalhit", // Facebook, Instagram, Messenger
+  "WhatsApp",
+  "Discordbot",
+  "Slackbot-LinkExpanding",
+  "TelegramBot",
+];
+
 // served as /robots.txt
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -33,6 +47,7 @@ export default function robots(): MetadataRoute.Robots {
         // and keep my drawings out of Google Images.
         disallow: ["/admin", "/*?open=", "/*?tag=", "/*?sort="],
       },
+      { userAgent: LINK_PREVIEW_BOTS, allow: "/", disallow: "/admin" },
       { userAgent: AI_TRAINING_BOTS, disallow: "/" },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,
