@@ -2,6 +2,7 @@ import {ImageResponse} from "next/og";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {SITE} from "@/lib/config";
+import {Cat} from "@/lib/og-cat";
 
 // The share-card design (1200x630) used by opengraph-image routes. Fonts are in assets/og
 // (OFL licensed, copies of the site's Google fonts; next/og needs ttf/otf/woff files).
@@ -96,6 +97,7 @@ export async function shareCard({title, kicker = "", label = "Diary", path = "/b
                             alignItems: "center",
                             justifyContent: "center",
                             height: 52,
+                            position: "relative",
                             borderBottom: `3px solid ${C.bone}`,
                             backgroundImage: `repeating-linear-gradient(to bottom, ${C.bone} 0px, ${C.bone} 3px, transparent 3px, transparent 6px)`,
                         }}
@@ -111,6 +113,28 @@ export async function shareCard({title, kicker = "", label = "Diary", path = "/b
                             }}
                         >
                             {label}
+                        </div>
+                        {/* close button, like the site's windows: bone-bordered box on the right */}
+                        <div
+                            style={{
+                                display: "flex",
+                                position: "absolute",
+                                right: 16,
+                                top: 4,
+                                width: 34,
+                                height: 34,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                background: C.panel,
+                                border: `3px solid ${C.bone}`,
+                                color: C.bone,
+                                fontFamily: "Pixelify",
+                                fontSize: 38,
+                                lineHeight: 1,
+                                paddingBottom: 6,
+                            }}
+                        >
+                            x
                         </div>
                     </div>
 
@@ -169,6 +193,7 @@ export async function shareCard({title, kicker = "", label = "Diary", path = "/b
                         </div>
                     </div>
                 </div>
+                <Cat x={900} edgeY={65} />
             </div>
         ),
         {
